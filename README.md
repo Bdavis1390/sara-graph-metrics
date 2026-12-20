@@ -1,5 +1,7 @@
 # Sara Graph Metrics
 
+[Try the beta examples and share feedback](BETA.md)
+
 Compare expected and predicted graph labels. The utility reports precision
 and recall for entities and relationships, plus extra and missing labels.
 It compares supplied labels as sets; it does not infer relationships or
