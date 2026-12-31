@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Iterable, Optional
 
 
 @dataclass(frozen=True)
@@ -53,4 +53,44 @@ def score_graph(
         unsupported_relationships=tuple(sorted(predicted_r - expected_r)),
         missed_entities=tuple(sorted(expected_e - predicted_e)),
         missed_relationships=tuple(sorted(expected_r - predicted_r)),
+    )
+
+@dataclass(frozen=True)
+class MetricCounts:
+    """Exact set-count denominators; zero-denominator rates are undefined."""
+    true_positive: int
+    predicted_count: int
+    expected_count: int
+
+    @property
+    def precision(self) -> Optional[float]:
+        return self.true_positive / self.predicted_count if self.predicted_count else None
+
+    @property
+    def recall(self) -> Optional[float]:
+        return self.true_positive / self.expected_count if self.expected_count else None
+
+
+@dataclass(frozen=True)
+class GraphScoreEvidence:
+    legacy: GraphScore
+    entities: MetricCounts
+    relationships: MetricCounts
+
+
+def score_graph_with_counts(
+    *,
+    expected_entities: Iterable[str],
+    predicted_entities: Iterable[str],
+    expected_relationships: Iterable[str],
+    predicted_relationships: Iterable[str],
+) -> GraphScoreEvidence:
+    """Preserve score_graph's compatibility convention alongside defined rates."""
+    ee, pe = set(expected_entities), set(predicted_entities)
+    er, pr = set(expected_relationships), set(predicted_relationships)
+    return GraphScoreEvidence(
+        legacy=score_graph(expected_entities=ee, predicted_entities=pe,
+                           expected_relationships=er, predicted_relationships=pr),
+        entities=MetricCounts(len(ee & pe), len(pe), len(ee)),
+        relationships=MetricCounts(len(er & pr), len(pr), len(er)),
     )
