@@ -36,3 +36,53 @@ def test_graph_score_reports_unsupported_and_missed_content():
     assert score.missed_entities == ("c",)
     assert score.unsupported_relationships == ("b->x:feeds",)
     assert score.missed_relationships == ("b->c:feeds",)
+
+
+def test_counted_score_distinguishes_empty_prediction_from_perfect_precision():
+    from worldshepherd_sara.graph_metrics import score_graph_with_counts
+    for predicted, precision, recall in (([], None, 0.0),
+                                          (["A"], 1.0, 1.0),
+                                          (["B"], 0.0, 0.0)):
+        report = score_graph_with_counts(
+            expected_entities=["A"], predicted_entities=predicted,
+            expected_relationships=[], predicted_relationships=[],
+        )
+        assert report.entities.predicted_count == len(predicted)
+        assert report.entities.expected_count == 1
+        assert report.entities.precision == precision
+        assert report.entities.recall == recall
+        assert report.relationships.precision is None
+        assert report.relationships.recall is None
+        assert report.legacy == score_graph(
+            expected_entities=["A"], predicted_entities=predicted,
+            expected_relationships=[], predicted_relationships=[],
+        )
+
+
+def test_counted_score_with_no_expected_labels():
+    from worldshepherd_sara.graph_metrics import score_graph_with_counts
+    report = score_graph_with_counts(
+        expected_entities=[], predicted_entities=["A"],
+        expected_relationships=[], predicted_relationships=["A->B"],
+    )
+    assert report.entities.precision == 0.0
+    assert report.entities.recall is None
+    assert report.relationships.precision == 0.0
+    assert report.relationships.recall is None
+
+
+def test_counted_score_preserves_set_semantics_and_single_use_iterators():
+    from worldshepherd_sara.graph_metrics import score_graph_with_counts
+    report = score_graph_with_counts(
+        expected_entities=iter(["A", "A", "B"]),
+        predicted_entities=iter(["A", "C", "C"]),
+        expected_relationships=iter(["A->B", "A->B"]),
+        predicted_relationships=iter(["A->B", "C->B"]),
+    )
+    assert (report.entities.true_positive, report.entities.predicted_count,
+            report.entities.expected_count) == (1, 2, 2)
+    assert (report.relationships.true_positive, report.relationships.predicted_count,
+            report.relationships.expected_count) == (1, 2, 1)
+    assert report.legacy.unsupported_entities == ("C",)
+    assert report.legacy.missed_entities == ("B",)
+    assert report.legacy.unsupported_relationships == ("C->B",)
